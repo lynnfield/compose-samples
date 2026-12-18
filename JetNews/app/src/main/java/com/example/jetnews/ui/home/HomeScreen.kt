@@ -68,6 +68,7 @@ import com.example.jetnews.R
 import com.example.jetnews.flow.HomeUiState
 import com.example.jetnews.flow.common.ErrorUiState
 import com.example.jetnews.flow.common.LoadAndShowUiState
+import com.example.jetnews.flow.common.RefreshErrorAnswer
 import com.example.jetnews.flow.common.RefreshUiState
 import com.example.jetnews.flow.home.ShowHomeUiState
 import com.example.jetnews.model.Post
@@ -155,18 +156,18 @@ private fun HomeBody(
         // Pulling retries a failed load or refresh, too
         onRefresh = {
             waitForRefresh?.action?.invoke(Unit)
-                ?: refreshError?.action?.invoke(true)
+                ?: refreshError?.action?.invoke(RefreshErrorAnswer.Retry)
                 ?: error?.action?.invoke(Unit)
         },
         showError = showLoadError || refreshError != null,
         onRetry = {
             error?.action?.invoke(Unit)
-            refreshError?.action?.invoke(true)
+            refreshError?.action?.invoke(RefreshErrorAnswer.Retry)
         },
         onErrorDismissed = {
             showLoadError = false
             // Keep the posts that are on screen
-            refreshError?.action?.invoke(false)
+            refreshError?.action?.invoke(RefreshErrorAnswer.Keep)
         },
         onPostClicked = { postId -> openArticle?.action?.invoke(postId) },
         onToggleFavorite = { postId -> showHome?.action?.invoke(postId) },

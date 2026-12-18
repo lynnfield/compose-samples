@@ -1,5 +1,8 @@
 package com.example.jetnews.flow.interests
 
+import com.example.jetnews.data.RepositoryCall
+import com.example.jetnews.data.await
+import com.example.jetnews.data.interests.InterestsRepository
 import com.genovich.components.Action
 import com.genovich.components.OneOf
 import kotlinx.coroutines.async
@@ -16,19 +19,22 @@ data class Interests(
 )
 
 /**
- * Loads topics, people and publications in parallel. The first error (in list order) wins and
- * cancels the loads that are still running.
+ * Loads topics, people and publications from [repository] in parallel. The first error (in list
+ * order) wins and cancels the loads that are still running.
+ *
+ * A leaf: three repository calls at once is plumbing over a platform object, not a flow.
  */
 class LoadInterests(
-    val loadTopics: Action<Unit, OneOf<Map<String, List<String>>, Throwable>>,
-    val loadPeople: Action<Unit, OneOf<List<String>, Throwable>>,
-    val loadPublications: Action<Unit, OneOf<List<String>, Throwable>>
+    val repository: InterestsRepository
 ) : Action<Unit, OneOf<Interests, Throwable>>() {
 
     override suspend fun invoke(input: Unit): OneOf<Interests, Throwable> = coroutineScope {
-        val topicsAsync = async { loadTopics(input) }
-        val peopleAsync = async { loadPeople(input) }
-        val publicationsAsync = async { loadPublications(input) }
+        val loadTopics: RepositoryCall<Map<String, List<String>>> = repository::getTopics
+        val loadPeople: RepositoryCall<List<String>> = repository::getPeople
+        val loadPublications: RepositoryCall<List<String>> = repository::getPublications
+        val topicsAsync = async { loadTopics.await() }
+        val peopleAsync = async { loadPeople.await() }
+        val publicationsAsync = async { loadPublications.await() }
         val topics = when (val result = topicsAsync.await()) {
             is OneOf.First -> result.first
             is OneOf.Second -> {

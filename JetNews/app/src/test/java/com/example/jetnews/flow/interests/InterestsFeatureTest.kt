@@ -1,20 +1,17 @@
 package com.example.jetnews.flow.interests
 
+import com.example.jetnews.data.Result
 import com.example.jetnews.data.interests.GetSelectedTopics
-import com.example.jetnews.data.interests.LoadPeople
-import com.example.jetnews.data.interests.LoadPublications
-import com.example.jetnews.data.interests.LoadTopics
+import com.example.jetnews.data.interests.InterestsRepository
 import com.example.jetnews.data.interests.SelectTopic
 import com.example.jetnews.data.interests.SelectedTopicsStore
 import com.example.jetnews.data.interests.TopicSelection
 import com.example.jetnews.flow.common.LoadAndShowUiState
 import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.testing.FakeInterestsRepository
-import com.genovich.components.Action
 import com.genovich.components.OnDemandFeatureUiState
 import com.genovich.components.OneOf
 import com.genovich.components.TryAgainUiState
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -28,7 +25,7 @@ class InterestsFeatureTest {
     private val store = SelectedTopicsStore()
 
     private fun loadInterests(repository: FakeInterestsRepository = FakeInterestsRepository()) =
-        LoadInterests(LoadTopics(repository), LoadPeople(repository), LoadPublications(repository))
+        LoadInterests(repository)
 
     private fun TestScope.startInterestsFeature() = InterestsFeature(
         openInterests = showChannel(),
@@ -59,22 +56,29 @@ class InterestsFeatureTest {
     @Test
     fun loadInterests_runsAllThreeInParallel() = runTest {
         val started = mutableListOf<String>()
-        val release = CompletableDeferred<Unit>()
-        fun <T> pending(name: String, value: T) = Action<Unit, OneOf<T, Throwable>> {
-            started += name
-            release.await()
-            OneOf.First(value)
+        val pending = mutableListOf<() -> Unit>()
+        val repository = object : InterestsRepository {
+            override fun getTopics(callback: (Result<Map<String, List<String>>>) -> Unit) {
+                started += "topics"
+                pending += { callback(Result.Success(emptyMap())) }
+            }
+
+            override fun getPeople(callback: (Result<List<String>>) -> Unit) {
+                started += "people"
+                pending += { callback(Result.Success(emptyList())) }
+            }
+
+            override fun getPublications(callback: (Result<List<String>>) -> Unit) {
+                started += "publications"
+                pending += { callback(Result.Success(emptyList())) }
+            }
         }
         val load = backgroundScope.async(UnconfinedTestDispatcher(testScheduler)) {
-            LoadInterests(
-                pending("topics", emptyMap()),
-                pending("people", emptyList()),
-                pending("publications", emptyList())
-            )(Unit)
+            LoadInterests(repository)(Unit)
         }
 
         assertEquals(listOf("topics", "people", "publications"), started)
-        release.complete(Unit)
+        pending.forEach { it() }
         assertEquals(OneOf.First(Interests(emptyMap(), emptyList(), emptyList())), load.await())
     }
 

@@ -168,3 +168,23 @@ emulator, with no crashes:
 
 Unit tests: 48 pass; `testDebugUnitTest --rerun-tasks` takes 8.5 s with a warm daemon. Test
 sources have 16 compiler warnings (15 `ExperimentalCoroutinesApi` opt-ins, 1 unchecked cast).
+
+
+## M6: every flow readable by the Visual IDE engine (2026-12-18)
+
+Claude rewrote the three flows the [Visual IDE](https://github.com/lynnfield/visual-ide) engine
+couldn't read, with the plugin's edit hook checking every edit (`docs/jetnews.md` there has the
+numbers). Now all 7 flows parse and the 9 leaves are recognized as leaves.
+
+- `ShowArticle`: `post.id in getFavorites(Unit)` hid a port call inside an operator. A new leaf
+  `IsFavorite: Action<String, Boolean>` replaces `getFavorites` there, so the branch reads as
+  steps: `isFavorite(post.id)`, `showArticle(ArticleState(post, favorite))`, `toggleFavorite(post.id)`.
+- `Refresh`: the error's answer was a `Boolean` read by an `if`. It is now
+  `RefreshErrorAnswer.Retry`/`Keep`, a `when` over it; the Home screen answers with those.
+- `LoadInterests`: loading three repository calls in parallel (first error wins) is plumbing over
+  the repository, so it became a leaf over `InterestsRepository` with the same behavior, and the
+  three single-load leaves went. Its parallel test now holds the fake repository's callbacks.
+- `ShowHome` and `ShowInterests` didn't change: the engine learned to read constructors of several
+  values (`HomeState(p, getFavorites(Unit))`).
+
+Unit tests: 47 pass (the three single-load tests folded into `LoadInterests`'s), ktlint clean.
