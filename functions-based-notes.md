@@ -199,3 +199,13 @@ test: every port answers from the recording. Planting "forgot to store the selec
 `call #2: the code calls getSelectedTopics, the recording has selectTopic`. The generated files
 (`RunJournal.kt`, `*Recording.kt`, `*ReplayTest.kt`) are left out of ktlint 0.36, which can't
 parse their trailing commas. Unit tests: 49.
+
+### Record and replay on Home (a race)
+
+Home's flow races the feed against pull-to-refresh (`parallel`), which the first record/replay
+couldn't follow. With races in `trace_run` and `replay`, `ShowHomeRecordingTest` records bookmarking
+a post, opening it and pulling to refresh into `app/journals/bookmark-open-refresh.journal.json`
+(16 port calls); `trace_run` places all 16 on the flow, including the losing branch's started calls,
+and `ShowHomeBookmarkOpenRefreshReplayTest` replays it. Planting "refresh shows the old posts"
+fails the replay at call #13 (`showHome` gets the old feed) and `trace_run` diverges at #14
+(`openArticle`). Unit tests: 51.
