@@ -46,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.jetnews.R
 import com.example.jetnews.flow.JetNewsUiState
+import com.example.jetnews.ui.article.ArticleRoute
 import com.example.jetnews.ui.home.HomeRoute
 import com.example.jetnews.ui.interests.InterestsRoute
 import kotlinx.coroutines.flow.StateFlow
@@ -76,6 +77,10 @@ private fun AppContent(uiState: StateFlow<JetNewsUiState?>) {
                 is JetNewsUiState.Home -> HomeRoute(
                     home = current.home,
                     openInterests = current.openInterests
+                )
+                is JetNewsUiState.Article -> ArticleRoute(
+                    article = current.article,
+                    close = current.close
                 )
                 is JetNewsUiState.Interests -> InterestsRoute(
                     interests = current.interests,

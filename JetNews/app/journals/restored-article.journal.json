@@ -1,0 +1,11 @@
+{
+  "format": "visual-ide.journal",
+  "version": 1,
+  "definition": "com.example.jetnews.flow.HomeFeature",
+  "input": { "type": "com.example.jetnews.flow.navigation.Screen.Article", "text": "Article(postId=dc523f0ed25c)", "supertypes": ["com.example.jetnews.flow.navigation.Screen"], "kotlin": "com.example.jetnews.flow.navigation.Screen.Article(\"dc523f0ed25c\")" },
+  "output": null,
+  "calls": [
+    { "port": "restoredArticle", "input": { "type": "kotlin.String", "text": "dc523f0ed25c", "kotlin": "\"dc523f0ed25c\"" }, "output": { "type": "kotlin.Unit", "text": "kotlin.Unit", "kotlin": "kotlin.Unit" } },
+    { "port": "home", "input": { "type": "kotlin.Unit", "text": "kotlin.Unit", "kotlin": "kotlin.Unit" }, "output": null }
+  ]
+}

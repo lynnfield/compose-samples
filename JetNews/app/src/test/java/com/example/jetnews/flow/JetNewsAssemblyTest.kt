@@ -14,12 +14,16 @@ import com.example.jetnews.testing.content
 import com.example.jetnews.testing.error
 import com.example.jetnews.testing.loaded
 import com.example.jetnews.testing.testPosts
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,9 +35,17 @@ class JetNewsAssemblyTest {
     private val postsRepository = PendingPostsRepository()
     private val sharePost = RecordingAction<Post, Unit> { }
 
-    private fun TestScope.startApp(): StateFlow<JetNewsUiState?> {
-        val (app, uiState) = JetNewsAssembly(postsRepository, FakeInterestsRepository(), sharePost)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { app(Unit) }
+    // What the app saves in its SavedStateHandle; it outlives the process
+    private val savedScreen = MutableStateFlow<String?>(null)
+
+    private fun TestScope.startApp(scope: CoroutineScope = backgroundScope): StateFlow<JetNewsUiState?> {
+        val (app, uiState) = JetNewsAssembly(
+            postsRepository,
+            FakeInterestsRepository(),
+            sharePost,
+            savedScreen = savedScreen
+        )
+        scope.launch(UnconfinedTestDispatcher(testScheduler)) { app(Unit) }
         return uiState
     }
 
@@ -132,5 +144,78 @@ class JetNewsAssemblyTest {
         val second = uiState.value as JetNewsUiState.Interests
         val state = second.interests.value.content.input
         assertEquals(setOf("Topics-Android-Kotlin"), state.selectedTopics)
+    }
+
+    @Test
+    fun navigationSavesTheScreenTheUserIsOn() = runTest {
+        val uiState = startApp()
+        postsRepository.completeGetPosts()
+        assertNull(savedScreen.value)
+
+        (uiState.homeContent as ShowHomeUiState.Home).openArticle.value.action("post1")
+        assertEquals("article/post1", savedScreen.value)
+
+        (uiState.homeContent as ShowHomeUiState.Article<*>).close.value.action(Unit)
+        assertEquals("home", savedScreen.value)
+
+        uiState.home.openInterests.value.action(Unit)
+        assertEquals("interests", savedScreen.value)
+
+        (uiState.value as JetNewsUiState.Interests).close.value.action(Unit)
+        assertEquals("home", savedScreen.value)
+    }
+
+    @Test
+    fun anArticleSurvivesProcessDeath() = runTest {
+        // First process: open an article, then the process dies with it open
+        val process = Job()
+        val first = startApp(CoroutineScope(coroutineContext + process))
+        postsRepository.completeGetPosts()
+        (first.homeContent as ShowHomeUiState.Home).openArticle.value.action("post1")
+        process.cancel()
+
+        // Second process: only the saved state is left. It reopens on the article
+        // before Home has loaded anything
+        val restored = startApp()
+        val article = restored.value as JetNewsUiState.Article
+        val content = article.article.value.content
+        assertEquals(testPosts[1], content.article.value.input.post)
+        assertEquals(1, postsRepository.getPostsCalls)
+
+        // Back goes to Home, which loads now
+        article.close.value.action(Unit)
+        assertEquals("home", savedScreen.value)
+        assertTrue(restored.home.home.value.loaded is LoadAndShowUiState.Loading)
+        postsRepository.completeGetPosts()
+        assertTrue(restored.homeContent is ShowHomeUiState.Home)
+    }
+
+    @Test
+    fun interestsSurviveProcessDeath() = runTest {
+        savedScreen.value = "interests"
+
+        val uiState = startApp()
+        val interests = uiState.value as JetNewsUiState.Interests
+        assertTrue(interests.interests.value.loaded is LoadAndShowUiState.Content)
+
+        // Home loaded underneath, as when Interests are opened from the drawer
+        interests.close.value.action(Unit)
+        assertTrue(uiState.home.home.value.loaded is LoadAndShowUiState.Loading)
+        assertEquals("home", savedScreen.value)
+    }
+
+    @Test
+    fun aRestoredArticleClosesToHomeAndOpensAgainFromIt() = runTest {
+        savedScreen.value = "article/post4"
+        val uiState = startApp()
+        (uiState.value as JetNewsUiState.Article).close.value.action(Unit)
+        postsRepository.completeGetPosts()
+
+        (uiState.homeContent as ShowHomeUiState.Home).openArticle.value.action("post2")
+
+        val article = uiState.homeContent as ShowHomeUiState.Article<*>
+        val content = (article.article.value as RetryableUiState<*>).content as ShowArticleUiState
+        assertEquals(testPosts[2], content.article.value.input.post)
+        assertEquals("article/post2", savedScreen.value)
     }
 }

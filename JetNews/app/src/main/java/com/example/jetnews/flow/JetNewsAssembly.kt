@@ -14,6 +14,8 @@ import com.example.jetnews.data.posts.LoadPosts
 import com.example.jetnews.data.posts.PostsRepository
 import com.example.jetnews.flow.article.ArticleContent
 import com.example.jetnews.flow.article.ArticleFeature
+import com.example.jetnews.flow.article.ArticleFeatureUiState
+import com.example.jetnews.flow.article.ArticleUiState
 import com.example.jetnews.flow.common.LoadAndShow
 import com.example.jetnews.flow.common.Refresh
 import com.example.jetnews.flow.common.showChannel
@@ -22,14 +24,20 @@ import com.example.jetnews.flow.interests.Interests
 import com.example.jetnews.flow.interests.InterestsContent
 import com.example.jetnews.flow.interests.InterestsFeature
 import com.example.jetnews.flow.interests.InterestsFeatureUiState
+import com.example.jetnews.flow.interests.InterestsScreen
 import com.example.jetnews.flow.interests.LoadInterests
+import com.example.jetnews.flow.navigation.RememberScreen
+import com.example.jetnews.flow.navigation.Screen
 import com.example.jetnews.model.Post
+import com.example.jetnews.platform.RestoreScreen
+import com.example.jetnews.platform.SaveScreen
 import com.genovich.components.Action
 import com.genovich.components.OneOf
 import com.genovich.components.Progress
 import com.genovich.components.Publish
 import com.genovich.components.ShowProgress
 import com.genovich.components.TryAgain
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -51,30 +59,52 @@ fun JetNewsAssembly(
     loadPosts: Action<Unit, OneOf<List<Post>, Throwable>> = LoadPosts(postsRepository),
     loadPost: Action<String, OneOf<Post, Throwable>> = LoadPost(postsRepository),
     loadInterests: Action<Unit, OneOf<Interests, Throwable>> = LoadInterests(interestsRepository),
-    home: Pair<Action<Unit, Nothing>, StateFlow<HomeUiState?>> = TryAgain(
-        action = LoadAndShow(
-            load = ShowProgress(loadPosts, Publish<Progress>()),
-            show = ShowHome(
-                getFavorites = getFavorites,
-                showHome = showChannel(),
-                toggleFavorite = toggleFavorite,
-                openArticle = showChannel(),
-                article = ArticleFeature(
-                    content = ArticleContent(loadPost, isFavorite, toggleFavorite, sharePost),
-                    close = showChannel()
-                ),
-                refresh = Refresh(
-                    waitForRefresh = showChannel(),
-                    reload = ShowProgress(loadPosts, Publish<Progress>()),
-                    showError = showChannel()
+    savedScreen: MutableStateFlow<String?> = MutableStateFlow(null),
+    restoreScreen: Action<Unit, Screen> = RestoreScreen { savedScreen.value },
+    saveScreen: Action<Screen, Unit> = SaveScreen { savedScreen.value = it },
+    rememberHome: Action<Unit, Unit> = Action { saveScreen(Screen.Home) },
+    rememberArticle: Action<String, Unit> = Action { saveScreen(Screen.Article(it)) },
+    rememberInterests: Action<Unit, Unit> = Action { saveScreen(Screen.Interests) },
+    article: () -> Pair<Action<String, Unit>, StateFlow<ArticleFeatureUiState<ArticleUiState>?>> = {
+        RememberScreen(
+            remember = rememberArticle,
+            screen = ArticleFeature(
+                content = ArticleContent(loadPost, isFavorite, toggleFavorite, sharePost),
+                close = showChannel()
+            ),
+            rememberHome = rememberHome
+        )
+    },
+    home: Pair<Action<Screen, Nothing>, StateFlow<HomeFeatureUiState?>> = HomeFeature(
+        restoredArticle = article(),
+        home = TryAgain(
+            action = LoadAndShow(
+                load = ShowProgress(loadPosts, Publish<Progress>()),
+                show = ShowHome(
+                    getFavorites = getFavorites,
+                    showHome = showChannel(),
+                    toggleFavorite = toggleFavorite,
+                    openArticle = showChannel(),
+                    article = article(),
+                    refresh = Refresh(
+                        waitForRefresh = showChannel(),
+                        reload = ShowProgress(loadPosts, Publish<Progress>()),
+                        showError = showChannel()
+                    )
                 )
-            )
-        ),
-        showError = showChannel()
+            ),
+            showError = showChannel()
+        )
     ),
-    interests: Pair<Action<Unit, Unit>, StateFlow<InterestsFeatureUiState?>> = InterestsFeature(
+    interests: Pair<Action<Screen, Nothing>, StateFlow<InterestsFeatureUiState?>> = InterestsFeature(
         openInterests = showChannel(),
-        closeInterests = showChannel(),
-        content = { InterestsContent(loadInterests, getSelectedTopics, selectTopic) }
+        interests = RememberScreen(
+            remember = rememberInterests,
+            screen = InterestsScreen(
+                content = InterestsContent(loadInterests, getSelectedTopics, selectTopic),
+                close = showChannel()
+            ),
+            rememberHome = rememberHome
+        )
     )
-): Pair<Action<Unit, Nothing>, StateFlow<JetNewsUiState?>> = JetNews(home, interests)
+): Pair<Action<Unit, Nothing>, StateFlow<JetNewsUiState?>> = JetNews(restoreScreen, home, interests)
