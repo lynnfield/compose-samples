@@ -108,7 +108,8 @@ tasks.register("ktlint", JavaExec) {
     description = "Check Kotlin code style."
     mainClass = "com.pinterest.ktlint.Main"
     classpath = configurations.ktlint
-    args "src/**/*.kt"
+    // Visual IDE's generated test files (record/replay) use trailing commas, which ktlint 0.36 can't parse
+    args "src/**/*.kt", "!src/test/**/RunJournal.kt", "!src/test/**/*Recording.kt", "!src/test/**/*ReplayTest.kt"
 }
 
 tasks.named("check") {
@@ -120,5 +121,5 @@ tasks.register("ktlintFormat", JavaExec) {
     description = "Fix Kotlin code style deviations."
     mainClass = "com.pinterest.ktlint.Main"
     classpath = configurations.ktlint
-    args "-F", "src/**/*.kt"
+    args "-F", "src/**/*.kt", "!src/test/**/RunJournal.kt", "!src/test/**/*Recording.kt", "!src/test/**/*ReplayTest.kt"
 }

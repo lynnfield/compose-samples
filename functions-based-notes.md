@@ -188,3 +188,14 @@ numbers). Now all 7 flows parse and the 9 leaves are recognized as leaves.
   values (`HomeState(p, getFavorites(Unit))`).
 
 Unit tests: 47 pass (the three single-load tests folded into `LoadInterests`'s), ktlint clean.
+
+### Record and replay on Interests
+
+With Visual IDE's `record` and `replay` (engine on lynnfield/visual-ide#35):
+`ShowInterestsRecordingTest` records a user selecting two topics and deselecting one through the
+generated `ShowInterestsRecording`, into `app/journals/select-topics.journal.json` (11 port calls,
+stopped at the screen). `ShowInterestsSelectTopicsReplayTest` is that run as a generated regression
+test: every port answers from the recording. Planting "forgot to store the selection" fails it with
+`call #2: the code calls getSelectedTopics, the recording has selectTopic`. The generated files
+(`RunJournal.kt`, `*Recording.kt`, `*ReplayTest.kt`) are left out of ktlint 0.36, which can't
+parse their trailing commas. Unit tests: 49.
