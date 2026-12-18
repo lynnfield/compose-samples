@@ -14,13 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
  * Pull to refresh for data that is already on screen.
  *
  * Waits for [waitForRefresh] (the user pulled), then runs [reload] and returns the new data. If
- * reloading fails, [showError] shows the error and answers whether to try again (Retry) or to
- * give up and keep the [input][invoke] data (dismissed).
+ * reloading fails, [showError] shows the error and answers whether to try again
+ * ([RefreshErrorAnswer.Retry]) or to give up and keep the [input][invoke] data
+ * ([RefreshErrorAnswer.Keep], the error was dismissed).
  */
 class Refresh<Data>(
     val waitForRefresh: Action<Unit, Unit>,
     val reload: Action<Unit, OneOf<Data, Throwable>>,
-    val showError: Action<Throwable, Boolean>
+    val showError: Action<Throwable, RefreshErrorAnswer>
 ) : Action<Data, Data>() {
 
     override suspend fun invoke(input: Data): Data {
@@ -28,11 +29,29 @@ class Refresh<Data>(
         return updateLoopUntil(Unit) {
             when (val reloaded = reload(Unit)) {
                 is OneOf.First -> OneOf.Second(reloaded.first)
-                is OneOf.Second ->
-                    if (showError(reloaded.second)) OneOf.First(Unit) else OneOf.Second(input)
+                is OneOf.Second -> when (showError(reloaded.second)) {
+                    is RefreshErrorAnswer.Retry -> OneOf.First(Unit)
+                    is RefreshErrorAnswer.Keep -> OneOf.Second(input)
+                }
             }
         }
     }
+}
+
+/**
+ * The answer to a failed refresh's error.
+ */
+sealed interface RefreshErrorAnswer {
+
+    /**
+     * Reload again.
+     */
+    data object Retry : RefreshErrorAnswer
+
+    /**
+     * Give up and keep the data that is on screen.
+     */
+    data object Keep : RefreshErrorAnswer
 }
 
 /**
@@ -51,9 +70,10 @@ sealed class RefreshUiState {
     class Refreshing(val progress: StateFlow<Progress>) : RefreshUiState()
 
     /**
-     * Reloading failed: answer `true` to try again, `false` to keep the old data.
+     * Reloading failed: answer [RefreshErrorAnswer.Retry] to try again, [RefreshErrorAnswer.Keep]
+     * to keep the old data.
      */
-    class Error(val error: StateFlow<UiState<Throwable, Boolean>>) : RefreshUiState()
+    class Error(val error: StateFlow<UiState<Throwable, RefreshErrorAnswer>>) : RefreshUiState()
 }
 
 /**
@@ -63,7 +83,7 @@ sealed class RefreshUiState {
 fun <Data> Refresh(
     waitForRefresh: Pair<Action<Unit, Unit>, UiStateFlow<Unit, Unit>>,
     reload: Pair<Action<Unit, OneOf<Data, Throwable>>, StateFlow<Progress?>>,
-    showError: Pair<Action<Throwable, Boolean>, UiStateFlow<Throwable, Boolean>>
+    showError: Pair<Action<Throwable, RefreshErrorAnswer>, UiStateFlow<Throwable, RefreshErrorAnswer>>
 ): Pair<Action<Data, Data>, StateFlow<RefreshUiState?>> =
     Refresh(waitForRefresh.first, reload.first, showError.first) to combine(
         flow = waitForRefresh.second.emitSelfWhenHaveValue(),

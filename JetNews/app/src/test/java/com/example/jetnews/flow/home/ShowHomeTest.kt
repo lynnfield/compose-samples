@@ -5,6 +5,7 @@ import com.example.jetnews.data.favorites.GetFavorites
 import com.example.jetnews.data.favorites.ToggleFavorite
 import com.example.jetnews.flow.article.ArticleFeature
 import com.example.jetnews.flow.common.Refresh
+import com.example.jetnews.flow.common.RefreshErrorAnswer
 import com.example.jetnews.flow.common.RefreshUiState
 import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.model.Post
@@ -143,7 +144,7 @@ class ShowHomeTest {
         assertEquals(testPosts, uiState.value.home.home.value.input.posts)
 
         reloaded = CompletableDeferred(OneOf.First(newPosts))
-        error.error.value.action(true)
+        error.error.value.action(RefreshErrorAnswer.Retry)
         assertEquals(newPosts, uiState.value.home.home.value.input.posts)
     }
 
@@ -153,7 +154,7 @@ class ShowHomeTest {
         (uiState.value.home.refresh.value as RefreshUiState.Idle).refresh.value.action(Unit)
         reloaded.complete(OneOf.Second(IllegalStateException("offline")))
 
-        (uiState.value.home.refresh.value as RefreshUiState.Error).error.value.action(false)
+        (uiState.value.home.refresh.value as RefreshUiState.Error).error.value.action(RefreshErrorAnswer.Keep)
 
         assertEquals(testPosts, uiState.value.home.home.value.input.posts)
         assertTrue(uiState.value.home.refresh.value is RefreshUiState.Idle)
