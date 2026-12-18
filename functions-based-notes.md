@@ -243,3 +243,14 @@ always returns Home" fails three of them. Not verified on a device yet ("Don't k
 **Friction:** the shape is strict about values, so remembering a constant screen needed a port
 per screen (`rememberHome`, `rememberInterests`) rather than `saveScreen(Screen.Home)` in the flow.
 A restored article also had to bypass Home's projection, which cost a UI case.
+
+### Review and replay of saved navigation (operator, 2026-12-18)
+
+Reviewed from Visual IDE's `flow_diff` against the base branch and the flow view first: `JetNews`
+gains `restoreScreen` before its race, `home`/`interests` take the restored `Screen`; new
+`HomeFeature`, `InterestsFeature`, `InterestsScreen`, `RememberScreen` flows and `SaveScreen` /
+`RestoreScreen` leaves. `HomeFeatureRecordingTest` records a restore onto an article
+(`app/journals/restored-article.journal.json`, 2 calls) and `HomeFeatureRestoredArticleReplayTest`
+replays it. Planting "a restored article is ignored" (`is Screen.Article -> Unit`) fails the replay
+with `call #0: the code calls home, the recording has restoredArticle`, and `trace_run` diverges at
+the same step. Unit tests: 62.
