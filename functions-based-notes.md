@@ -61,12 +61,12 @@ the Android build were verified on Vladimir's Mac with Temurin 21 (Android Studi
 7. **Back from Interests returns to Home** (system back). The base app had no back handling; `decompose` does the same.
 8. **Interests data loads once per opening**, not on every tab switch (same as `decompose`; not visible, since the fake repository is synchronous).
 9. **The drawer closes before navigating** (same as `decompose`).
-10. **Process death is not handled:** the program restarts at Home with a new load. `decompose` restores its stack; restoring here would mean replaying the `open` answers, a separate design.
+10. ~~**Process death is not handled.**~~ Done in M6, see "Saved navigation" below: the program saves the screen, not the stack of `open` answers.
 
 ## Open questions
 
 - [x] Step 2: wrap Home, Article and Interests content in `TryAgain` and add the error screen, the article spinner and swipe to refresh (upstream `5a40e834`). Done, see below.
-- [ ] Process death: is restoring the open article worth a design (deviation 10), or a non-goal for the comparison?
+- [x] Process death: restoring the open screen (deviation 10). Done in M6 (upstream `f75013e6`).
 - [ ] `showChannel()` is a local helper because the library's no-argument `Show()` is deprecated. Should `uistate` grow a non-deprecated binding?
 - [ ] The UI layer collects nested flows (`StateFlow<StateFlow<…>>`), which makes `JetnewsApp` and the routes verbose. Would a flattening helper in `combine` (or projections that carry values instead of flows) read better?
 - [ ] Move `LoadAndShow` into the components library (review comment on PR #1). Not now; it stays local for step 1.
@@ -209,3 +209,48 @@ a post, opening it and pulling to refresh into `app/journals/bookmark-open-refre
 and `ShowHomeBookmarkOpenRefreshReplayTest` replays it. Planting "refresh shows the old posts"
 fails the replay at call #13 (`showHome` gets the old feed) and `trace_run` diverges at #14
 (`openArticle`). Unit tests: 51.
+
+### Saved navigation: the screen survives process death (upstream `f75013e6`)
+
+Upstream moved its navigation state into a `NavigationViewModel` backed by `SavedStateHandle`, so
+the app reopens on Home, Interests or an article (with its post id) after the process is killed.
+Here there is no navigation state to move: the screen is where the program is waiting. So the
+program *remembers* where it is through ports and *starts* there.
+
+| Topic | Decision | Why |
+|---|---|---|
+| What is saved | `Screen` (`Home`, `Interests`, `Article(postId)`), as one string (`home`, `interests`, `article/<id>`) in a `SavedStateHandle` entry | The same three screens as upstream's `Screen`. Not the stack of `open` answers (deviation 10's idea): the back stack is always Home or Home + one screen, as upstream. |
+| Ports | Leaves `SaveScreen((String) -> Unit)` and `RestoreScreen(() -> String?)` in `platform`; the assembly binds `rememberHome`, `rememberArticle`, `rememberInterests` over `SaveScreen`. `MainActivity` binds the leaves to `createSavedStateHandle()` | Plain functions, so the JVM tests use a variable and the app uses the handle. `SavedStateHandle.getMutableStateFlow` isn't in lifecycle 2.8.7. Nothing saved, or something unreadable, is Home (upstream threw). |
+| Saving | `RememberScreen(remember, screen, rememberHome)` wraps the Article and the Interests screens: remember on the way in, Home on the way out | `ShowHome` and `ArticleFeature` didn't change; saving reads as two boxes around the screen it saves. |
+| Restoring | `JetNews` starts with `restoreScreen` and hands the `Screen` to both lanes. `HomeFeature`: an `Article` runs the restored article first, then Home. `InterestsFeature`: `Interests` opens the screen at once, then the usual drawer loop | Back from a restored article lands on Home, which loads then, as upstream. A restored Interests has Home loading underneath, as when opened from the drawer. |
+| Restored article | A second `ArticleFeature` instance (its own close channel) and a new `JetNewsUiState.Article` case, rendered by the same `ArticleRoute` | Home's posts haven't loaded yet, so the article can't be shown through Home's projection. |
+| Interests | `OnDemandFeature` replaced by a local `InterestsFeature` class (+ `InterestsScreen`, content in parallel with close) with its own `InterestsFeatureUiState.Closed/Open`; the `on-demand-feature` dependency is gone | The remember steps have to sit between "opened" and the screen, inside the library block. One content instance is now reused for every opening, like the article's. |
+
+The engine reads every new class (`check` clean; `parse` and `show_flow` on `JetNews`):
+`restoreScreen → parallel(home, interests)`; `HomeFeature` is a `when` over `Screen` then `home`;
+`RememberScreen` is `remember → screen → rememberHome`. `flow_diff` against HEAD: `JetNews` gains
+the `restoreScreen` port, `home` and `interests` take a `Screen`, and `whileActive` moved into
+`InterestsFeature`; no existing flow changed.
+
+Tests (60, +9): `SavedScreenTest` (every screen round-trips, empty or unknown is Home);
+`InterestsFeatureTest` (a restored Interests is open from the start; remembering on open and
+close); `JetNewsAssemblyTest` saves the screen while navigating, and `anArticleSurvivesProcessDeath`
+simulates a restore: one program opens an article and is cancelled, a second program over the same
+saved value opens on that article without loading Home, and Back loads Home. Planting "restore
+always returns Home" fails three of them. Not verified on a device yet ("Don't keep activities" or
+`adb shell am kill` while on an article).
+
+**Friction:** the shape is strict about values, so remembering a constant screen needed a port
+per screen (`rememberHome`, `rememberInterests`) rather than `saveScreen(Screen.Home)` in the flow.
+A restored article also had to bypass Home's projection, which cost a UI case.
+
+### Review and replay of saved navigation (operator, 2026-12-18)
+
+Reviewed from Visual IDE's `flow_diff` against the base branch and the flow view first: `JetNews`
+gains `restoreScreen` before its race, `home`/`interests` take the restored `Screen`; new
+`HomeFeature`, `InterestsFeature`, `InterestsScreen`, `RememberScreen` flows and `SaveScreen` /
+`RestoreScreen` leaves. `HomeFeatureRecordingTest` records a restore onto an article
+(`app/journals/restored-article.journal.json`, 2 calls) and `HomeFeatureRestoredArticleReplayTest`
+replays it. Planting "a restored article is ignored" (`is Screen.Article -> Unit`) fails the replay
+with `call #0: the code calls home, the recording has restoredArticle`, and `trace_run` diverges at
+the same step. Unit tests: 62.

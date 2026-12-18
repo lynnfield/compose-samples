@@ -22,12 +22,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.jetnews.JetnewsApplication
 import com.example.jetnews.flow.JetNewsAssembly
 import com.example.jetnews.platform.ActivityResultPort
+import com.example.jetnews.platform.RestoreScreen
+import com.example.jetnews.platform.SaveScreen
 import com.example.jetnews.platform.SharePost
+
+private const val SAVED_SCREEN = "screen"
 
 class MainActivity : AppCompatActivity() {
 
@@ -36,13 +41,17 @@ class MainActivity : AppCompatActivity() {
             initializer {
                 val appContainer = (application as JetnewsApplication).container
                 val shareSheet = ActivityResultPort<Intent>()
+                // Saved with the Activity's state, so it survives process death
+                val savedState = createSavedStateHandle()
                 JetnewsViewModel(
                     program = JetNewsAssembly(
                         postsRepository = appContainer.postsRepository,
                         interestsRepository = appContainer.interestsRepository,
                         sharePost = SharePost(shareSheet),
                         favoritesStore = appContainer.favoritesStore,
-                        selectedTopicsStore = appContainer.selectedTopicsStore
+                        selectedTopicsStore = appContainer.selectedTopicsStore,
+                        restoreScreen = RestoreScreen { savedState[SAVED_SCREEN] },
+                        saveScreen = SaveScreen { savedState[SAVED_SCREEN] = it }
                     ),
                     shareSheet = shareSheet
                 )
