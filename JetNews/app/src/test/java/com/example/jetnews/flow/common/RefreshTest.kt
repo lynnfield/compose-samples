@@ -20,7 +20,7 @@ class RefreshTest {
         val (refresh, uiState) = Refresh(
             waitForRefresh = showChannel(),
             reload = reload to MutableStateFlow(null),
-            showError = showChannel<Throwable, Boolean>()
+            showError = showChannel<Throwable, RefreshErrorAnswer>()
         )
         val result = backgroundScope.async(UnconfinedTestDispatcher(testScheduler)) { refresh("old") }
 
@@ -37,7 +37,7 @@ class RefreshTest {
         val refresh = Refresh(
             waitForRefresh = RecordingAction<Unit, Unit> { },
             reload = RecordingAction<Unit, OneOf<String, Throwable>> { results.removeAt(0) },
-            showError = RecordingAction<Throwable, Boolean> { true }
+            showError = RecordingAction<Throwable, RefreshErrorAnswer> { RefreshErrorAnswer.Retry }
         )
 
         assertEquals("new", refresh("old"))
@@ -45,7 +45,7 @@ class RefreshTest {
 
     @Test
     fun keepsTheOldDataWhenTheErrorIsDismissed() = runTest {
-        val showError = RecordingAction<Throwable, Boolean> { false }
+        val showError = RecordingAction<Throwable, RefreshErrorAnswer> { RefreshErrorAnswer.Keep }
         val refresh = Refresh(
             waitForRefresh = RecordingAction<Unit, Unit> { },
             reload = RecordingAction<Unit, OneOf<String, Throwable>> { OneOf.Second(boom) },

@@ -22,7 +22,7 @@ data class ArticleState(val post: Post, val isFavorite: Boolean)
  * [share], answered when Share is tapped. Either one restarts the loop after its effect.
  */
 class ShowArticle(
-    val getFavorites: Action<Unit, Set<String>>,
+    val isFavorite: Action<String, Boolean>,
     val showArticle: Action<ArticleState, Unit>,
     val toggleFavorite: Action<String, Unit>,
     val share: Action<Post, Post>,
@@ -34,7 +34,8 @@ class ShowArticle(
             parallel(
                 input,
                 { post ->
-                    showArticle(ArticleState(post, post.id in getFavorites(Unit)))
+                    val favorite = isFavorite(post.id)
+                    showArticle(ArticleState(post, favorite))
                     toggleFavorite(post.id)
                 },
                 { post -> sharePost(share(post)) }
@@ -54,13 +55,13 @@ class ShowArticleUiState(
  * [ShowArticle] wired with its projection, present while both T-functions are waiting.
  */
 fun ShowArticle(
-    getFavorites: Action<Unit, Set<String>>,
+    isFavorite: Action<String, Boolean>,
     showArticle: Pair<Action<ArticleState, Unit>, UiStateFlow<ArticleState, Unit>>,
     toggleFavorite: Action<String, Unit>,
     share: Pair<Action<Post, Post>, UiStateFlow<Post, Post>>,
     sharePost: Action<Post, Unit>
 ): Pair<Action<Post, Nothing>, StateFlow<ShowArticleUiState?>> =
-    ShowArticle(getFavorites, showArticle.first, toggleFavorite, share.first, sharePost) to combine(
+    ShowArticle(isFavorite, showArticle.first, toggleFavorite, share.first, sharePost) to combine(
         flow = showArticle.second.emitSelfWhenHaveValue(),
         flow2 = share.second.emitSelfWhenHaveValue(),
         transform = { article, shareFlow ->

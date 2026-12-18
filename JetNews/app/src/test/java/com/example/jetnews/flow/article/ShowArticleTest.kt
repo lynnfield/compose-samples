@@ -1,7 +1,7 @@
 package com.example.jetnews.flow.article
 
 import com.example.jetnews.data.favorites.FavoritesStore
-import com.example.jetnews.data.favorites.GetFavorites
+import com.example.jetnews.data.favorites.IsFavorite
 import com.example.jetnews.data.favorites.ToggleFavorite
 import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.model.Post
@@ -23,7 +23,7 @@ class ShowArticleTest {
 
     private fun TestScope.startShowArticle(): StateFlow<ShowArticleUiState?> {
         val (showArticle, uiState) = ShowArticle(
-            getFavorites = GetFavorites(favoritesStore),
+            isFavorite = IsFavorite(favoritesStore),
             showArticle = showChannel(),
             toggleFavorite = ToggleFavorite(favoritesStore),
             share = showChannel(),

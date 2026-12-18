@@ -1,7 +1,7 @@
 package com.example.jetnews.flow.article
 
 import com.example.jetnews.data.favorites.FavoritesStore
-import com.example.jetnews.data.favorites.GetFavorites
+import com.example.jetnews.data.favorites.IsFavorite
 import com.example.jetnews.data.favorites.ToggleFavorite
 import com.example.jetnews.data.posts.LoadPost
 import com.example.jetnews.flow.common.LoadAndShowUiState
@@ -36,7 +36,7 @@ class ArticleFeatureTest {
     ) = ArticleFeature(
         content = ArticleContent(
             loadPost = loadPost,
-            getFavorites = GetFavorites(favoritesStore),
+            isFavorite = IsFavorite(favoritesStore),
             toggleFavorite = ToggleFavorite(favoritesStore),
             sharePost = RecordingAction<Post, Unit> { }
         ),
