@@ -13,6 +13,16 @@ class GetFavorites(
 }
 
 /**
+ * Whether the post with the given id is bookmarked.
+ */
+class IsFavorite(
+    val store: FavoritesStore
+) : Action<String, Boolean>() {
+
+    override suspend fun invoke(input: String): Boolean = input in store.favorites.value
+}
+
+/**
  * Bookmarks the post with the given id, or removes its bookmark.
  */
 class ToggleFavorite(

@@ -2,12 +2,10 @@ package com.example.jetnews.flow
 
 import com.example.jetnews.data.favorites.FavoritesStore
 import com.example.jetnews.data.favorites.GetFavorites
+import com.example.jetnews.data.favorites.IsFavorite
 import com.example.jetnews.data.favorites.ToggleFavorite
 import com.example.jetnews.data.interests.GetSelectedTopics
 import com.example.jetnews.data.interests.InterestsRepository
-import com.example.jetnews.data.interests.LoadPeople
-import com.example.jetnews.data.interests.LoadPublications
-import com.example.jetnews.data.interests.LoadTopics
 import com.example.jetnews.data.interests.SelectTopic
 import com.example.jetnews.data.interests.SelectedTopicsStore
 import com.example.jetnews.data.interests.TopicSelection
@@ -46,16 +44,13 @@ fun JetNewsAssembly(
     favoritesStore: FavoritesStore = FavoritesStore(),
     selectedTopicsStore: SelectedTopicsStore = SelectedTopicsStore(),
     getFavorites: Action<Unit, Set<String>> = GetFavorites(favoritesStore),
+    isFavorite: Action<String, Boolean> = IsFavorite(favoritesStore),
     toggleFavorite: Action<String, Unit> = ToggleFavorite(favoritesStore),
     getSelectedTopics: Action<Unit, Set<String>> = GetSelectedTopics(selectedTopicsStore),
     selectTopic: Action<TopicSelection, Unit> = SelectTopic(selectedTopicsStore),
     loadPosts: Action<Unit, OneOf<List<Post>, Throwable>> = LoadPosts(postsRepository),
     loadPost: Action<String, OneOf<Post, Throwable>> = LoadPost(postsRepository),
-    loadInterests: Action<Unit, OneOf<Interests, Throwable>> = LoadInterests(
-        loadTopics = LoadTopics(interestsRepository),
-        loadPeople = LoadPeople(interestsRepository),
-        loadPublications = LoadPublications(interestsRepository)
-    ),
+    loadInterests: Action<Unit, OneOf<Interests, Throwable>> = LoadInterests(interestsRepository),
     home: Pair<Action<Unit, Nothing>, StateFlow<HomeUiState?>> = TryAgain(
         action = LoadAndShow(
             load = ShowProgress(loadPosts, Publish<Progress>()),
@@ -65,7 +60,7 @@ fun JetNewsAssembly(
                 toggleFavorite = toggleFavorite,
                 openArticle = showChannel(),
                 article = ArticleFeature(
-                    content = ArticleContent(loadPost, getFavorites, toggleFavorite, sharePost),
+                    content = ArticleContent(loadPost, isFavorite, toggleFavorite, sharePost),
                     close = showChannel()
                 ),
                 refresh = Refresh(

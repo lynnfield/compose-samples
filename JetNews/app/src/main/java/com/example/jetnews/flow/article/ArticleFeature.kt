@@ -33,14 +33,14 @@ typealias CloseArticleUiState = UiState<Unit, Unit>
  */
 fun ArticleContent(
     loadPost: Action<String, OneOf<Post, Throwable>>,
-    getFavorites: Action<Unit, Set<String>>,
+    isFavorite: Action<String, Boolean>,
     toggleFavorite: Action<String, Unit>,
     sharePost: Action<Post, Unit>
 ): Pair<Action<String, Nothing>, StateFlow<ArticleUiState?>> = TryAgain(
     action = LoadAndShow(
         load = ShowProgress(loadPost, Publish<Progress>()),
         show = ShowArticle(
-            getFavorites = getFavorites,
+            isFavorite = isFavorite,
             showArticle = showChannel(),
             toggleFavorite = toggleFavorite,
             share = showChannel(),
