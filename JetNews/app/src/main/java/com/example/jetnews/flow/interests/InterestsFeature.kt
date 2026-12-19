@@ -6,14 +6,12 @@ import com.example.jetnews.flow.common.RetryableUiState
 import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.flow.navigation.Screen
 import com.genovich.components.Action
+import com.genovich.components.OnDemandFeatureUiState
 import com.genovich.components.OneOf
 import com.genovich.components.Progress
 import com.genovich.components.TryAgain
 import com.genovich.components.UiState
-import com.genovich.components.UiStateFlow
 import com.genovich.components.combine
-import com.genovich.components.emitSelfWhenHaveValue
-import com.genovich.components.parallel
 import com.genovich.components.whileActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,66 +42,33 @@ fun InterestsContent(
  * The open Interests screen: runs [content] until [close] is answered (the drawer's Home item or
  * Back). One content instance is reused for every opening; it re-reads the selection each time.
  */
-class InterestsScreen(
-    val content: Action<Unit, Nothing>,
-    val close: Action<Unit, Unit>
-) : Action<Unit, Unit>() {
-
-    override suspend fun invoke(input: Unit) =
-        parallel(input, { content(it) }, { close(Unit) })
-}
+typealias OnDemandInterestsUiState =
+    OnDemandFeatureUiState<UiState<Unit, Unit>, UiState<Unit, Unit>, InterestsUiState>
 
 /**
- * [InterestsScreen] wired with its projection, present while both the content and [close] show
- * something.
- */
-fun InterestsScreen(
-    content: Pair<Action<Unit, Nothing>, StateFlow<InterestsUiState?>>,
-    close: Pair<Action<Unit, Unit>, UiStateFlow<Unit, Unit>>
-): Pair<Action<Unit, Unit>, StateFlow<InterestsFeatureUiState.Open?>> =
-    InterestsScreen(content.first, close.first) to combine(
-        flow = content.second.emitSelfWhenHaveValue(),
-        flow2 = close.second.emitSelfWhenHaveValue(),
-        transform = { interests, closeFlow ->
-            if (interests != null && closeFlow != null) {
-                InterestsFeatureUiState.Open(interests, closeFlow)
-            } else {
-                null
-            }
-        }
-    )
-
-/**
- * The Interests feature, forever: [interests] runs whenever [openInterests] is answered (the
- * drawer's Interests item). If the app was on Interests when its process died, it is open from the
- * start.
+ * Interests next to Home: opened at once when [input] is the restored Interests screen
+ * ([restored]), then from the drawer whenever the user asks ([drawer]). Both are the library's
+ * `OnDemandFeature`; their `open` and `close` ports save the screen.
  */
 class InterestsFeature(
-    val openInterests: Action<Unit, Unit>,
-    val interests: Action<Unit, Unit>
+    val restored: Action<Unit, Unit>,
+    val drawer: Action<Unit, Unit>
 ) : Action<Screen, Nothing>() {
 
     override suspend fun invoke(input: Screen): Nothing =
         run {
             val step1 = when (val branch = input) {
-                is Screen.Interests -> interests(Unit)
+                is Screen.Interests -> restored(Unit)
                 is Screen.Home -> Unit
                 is Screen.Article -> Unit
             }
             val step2 = whileActive {
-                run {
-                    val step1 = openInterests(Unit)
-                    val step2 = interests(step1)
-                    step2
-                }
+                drawer(Unit)
             }
             step2
         }
 }
 
-/**
- * The Interests feature's UI state: waiting to be opened from the drawer, or open.
- */
 sealed class InterestsFeatureUiState {
 
     /**
@@ -120,17 +85,19 @@ sealed class InterestsFeatureUiState {
     ) : InterestsFeatureUiState()
 }
 
-/**
- * [InterestsFeature] wired with its projection: the open screen wins over the way to open it.
- */
 fun InterestsFeature(
-    openInterests: Pair<Action<Unit, Unit>, UiStateFlow<Unit, Unit>>,
-    interests: Pair<Action<Unit, Unit>, StateFlow<InterestsFeatureUiState.Open?>>
+    restored: Pair<Action<Unit, Unit>, StateFlow<OnDemandInterestsUiState?>>,
+    drawer: Pair<Action<Unit, Unit>, StateFlow<OnDemandInterestsUiState?>>
 ): Pair<Action<Screen, Nothing>, StateFlow<InterestsFeatureUiState?>> =
-    InterestsFeature(openInterests.first, interests.first) to combine(
-        flow = openInterests.second.emitSelfWhenHaveValue(),
-        flow2 = interests.second,
-        transform = { open, screen ->
-            screen ?: open?.let { InterestsFeatureUiState.Closed(it) }
+    InterestsFeature(restored.first, drawer.first) to combine(
+        flow = restored.second,
+        flow2 = drawer.second,
+        transform = { restoredState, drawerState ->
+            when (val state = restoredState ?: drawerState) {
+                is OnDemandFeatureUiState.Open -> InterestsFeatureUiState.Closed(state.flow)
+                is OnDemandFeatureUiState.FeatureAndClose ->
+                    InterestsFeatureUiState.Open(state.featureFlow, state.closeFlow)
+                null -> null
+            }
         }
     )
