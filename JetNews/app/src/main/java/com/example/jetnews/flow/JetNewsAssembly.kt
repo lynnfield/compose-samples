@@ -24,19 +24,21 @@ import com.example.jetnews.flow.interests.Interests
 import com.example.jetnews.flow.interests.InterestsContent
 import com.example.jetnews.flow.interests.InterestsFeature
 import com.example.jetnews.flow.interests.InterestsFeatureUiState
-import com.example.jetnews.flow.interests.InterestsScreen
 import com.example.jetnews.flow.interests.LoadInterests
 import com.example.jetnews.flow.navigation.RememberScreen
 import com.example.jetnews.flow.navigation.Screen
+import com.example.jetnews.flow.navigation.ThenRemember
 import com.example.jetnews.model.Post
 import com.example.jetnews.platform.RestoreScreen
 import com.example.jetnews.platform.SaveScreen
 import com.genovich.components.Action
+import com.genovich.components.OnDemandFeature
 import com.genovich.components.OneOf
 import com.genovich.components.Progress
 import com.genovich.components.Publish
 import com.genovich.components.ShowProgress
 import com.genovich.components.TryAgain
+import com.genovich.components.UiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -97,14 +99,17 @@ fun JetNewsAssembly(
         )
     ),
     interests: Pair<Action<Screen, Nothing>, StateFlow<InterestsFeatureUiState?>> = InterestsFeature(
-        openInterests = showChannel(),
-        interests = RememberScreen(
-            remember = rememberInterests,
-            screen = InterestsScreen(
-                content = InterestsContent(loadInterests, getSelectedTopics, selectTopic),
-                close = showChannel()
-            ),
-            rememberHome = rememberHome
+        // Restored on Interests: open at once (nothing to wait for), save Home on close
+        restored = OnDemandFeature(
+            open = rememberInterests to MutableStateFlow<UiState<Unit, Unit>?>(null),
+            close = ThenRemember(showChannel<Unit, Unit>(), rememberHome),
+            featureBuilder = { _: Unit -> InterestsContent(loadInterests, getSelectedTopics, selectTopic) }
+        ),
+        // From the drawer: save Interests once it's opened, Home once it's closed
+        drawer = OnDemandFeature(
+            open = ThenRemember(showChannel<Unit, Unit>(), rememberInterests),
+            close = ThenRemember(showChannel<Unit, Unit>(), rememberHome),
+            featureBuilder = { _: Unit -> InterestsContent(loadInterests, getSelectedTopics, selectTopic) }
         )
     )
 ): Pair<Action<Unit, Nothing>, StateFlow<JetNewsUiState?>> = JetNews(restoreScreen, home, interests)

@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Runs [screen] and remembers it as the screen the user is on while it is open: [remember] before
- * it starts, [rememberHome] after it closes (Article and Interests both close back to Home).
+ * it starts, [rememberHome] after it closes (an article closes back to Home).
  */
 class RememberScreen<Input>(
     val remember: Action<Input, Unit>,
