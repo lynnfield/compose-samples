@@ -254,3 +254,16 @@ gains `restoreScreen` before its race, `home`/`interests` take the restored `Scr
 replays it. Planting "a restored article is ignored" (`is Screen.Article -> Unit`) fails the replay
 with `call #0: the code calls home, the recording has restoredArticle`, and `trace_run` diverges at
 the same step. Unit tests: 62.
+
+### Interests back on the library's `OnDemandFeature` (operator, 2026-12-19)
+
+Step 3 replaced `OnDemandFeature` with a local class on the belief that the save steps had to sit
+inside the library block. They don't: they wrap the ports passed in. `ThenRemember(action,
+remember)` runs a port and then saves the screen, so the drawer's `open` saves Interests and every
+`close` saves Home. A restored Interests is a second `OnDemandFeature` whose `open` answers at
+once. `InterestsFeature` is now `when` over the restored `Screen` (restored instance or nothing),
+then `whileActive { drawer }`, and `InterestsScreen` is gone. The `on-demand-feature` dependency is
+back. Why step 3 got this wrong: the headless run couldn't read the library's jar or sources
+(permission denials), so Claude designed around a library it couldn't see.
+Unit tests: 62. The engine reads 22 Action classes (needs visual-ide#39's check fix for
+`remember(Unit)` after a step).

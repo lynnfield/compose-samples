@@ -8,13 +8,16 @@ import com.example.jetnews.data.interests.SelectedTopicsStore
 import com.example.jetnews.data.interests.TopicSelection
 import com.example.jetnews.flow.common.LoadAndShowUiState
 import com.example.jetnews.flow.common.showChannel
-import com.example.jetnews.flow.navigation.RememberScreen
 import com.example.jetnews.flow.navigation.Screen
+import com.example.jetnews.flow.navigation.ThenRemember
 import com.example.jetnews.testing.FakeInterestsRepository
 import com.genovich.components.Action
+import com.genovich.components.OnDemandFeature
 import com.genovich.components.OneOf
 import com.genovich.components.TryAgainUiState
+import com.genovich.components.UiState
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -31,15 +34,18 @@ class InterestsFeatureTest {
 
     private val remembered = mutableListOf<String>()
 
+    private fun content() = InterestsContent(loadInterests(), GetSelectedTopics(store), SelectTopic(store))
+
     private fun TestScope.startInterestsFeature(restored: Screen = Screen.Home) = InterestsFeature(
-        openInterests = showChannel(),
-        interests = RememberScreen(
-            remember = Action { remembered += "interests" },
-            screen = InterestsScreen(
-                content = InterestsContent(loadInterests(), GetSelectedTopics(store), SelectTopic(store)),
-                close = showChannel()
-            ),
-            rememberHome = Action { remembered += "home" }
+        restored = OnDemandFeature(
+            open = Action<Unit, Unit> { remembered += "interests" } to MutableStateFlow<UiState<Unit, Unit>?>(null),
+            close = ThenRemember(showChannel<Unit, Unit>(), Action { remembered += "home" }),
+            featureBuilder = { _: Unit -> content() }
+        ),
+        drawer = OnDemandFeature(
+            open = ThenRemember(showChannel<Unit, Unit>(), Action { remembered += "interests" }),
+            close = ThenRemember(showChannel<Unit, Unit>(), Action { remembered += "home" }),
+            featureBuilder = { _: Unit -> content() }
         )
     ).let { (feature, uiState) ->
         backgroundScope.async(UnconfinedTestDispatcher(testScheduler)) { feature(restored) } to uiState
