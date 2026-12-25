@@ -78,7 +78,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
 
-    def components = "0.2.0"
+    def components = "0.2.1"
     implementation("com.genovich.components:action:$components")
     implementation("com.genovich.components:one-of:$components")
     implementation("com.genovich.components:uistate:$components")
