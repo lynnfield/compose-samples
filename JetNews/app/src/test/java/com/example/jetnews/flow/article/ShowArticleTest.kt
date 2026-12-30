@@ -3,10 +3,10 @@ package com.example.jetnews.flow.article
 import com.example.jetnews.data.favorites.FavoritesStore
 import com.example.jetnews.data.favorites.IsFavorite
 import com.example.jetnews.data.favorites.ToggleFavorite
-import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.model.Post
-import com.example.jetnews.testing.RecordingAction
 import com.example.jetnews.testing.testPost
+import com.genovich.components.Show
+import com.genovich.components.test.RecordingAction
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -24,9 +24,9 @@ class ShowArticleTest {
     private fun TestScope.startShowArticle(): StateFlow<ShowArticleUiState?> {
         val (showArticle, uiState) = ShowArticle(
             isFavorite = IsFavorite(favoritesStore),
-            showArticle = showChannel(),
+            showArticle = Show(),
             toggleFavorite = ToggleFavorite(favoritesStore),
-            share = showChannel(),
+            share = Show(),
             sharePost = sharePost
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { showArticle(post) }

@@ -5,17 +5,17 @@ import com.example.jetnews.data.favorites.IsFavorite
 import com.example.jetnews.data.favorites.ToggleFavorite
 import com.example.jetnews.data.posts.LoadPost
 import com.example.jetnews.flow.common.LoadAndShowUiState
-import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.model.Post
 import com.example.jetnews.testing.FakePostsRepository
-import com.example.jetnews.testing.RecordingAction
 import com.example.jetnews.testing.content
 import com.example.jetnews.testing.error
 import com.example.jetnews.testing.loaded
 import com.example.jetnews.testing.testPosts
 import com.genovich.components.Action
 import com.genovich.components.OneOf
+import com.genovich.components.Show
 import com.genovich.components.TryAgainUiState
+import com.genovich.components.test.RecordingAction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
@@ -40,7 +40,7 @@ class ArticleFeatureTest {
             toggleFavorite = ToggleFavorite(favoritesStore),
             sharePost = RecordingAction<Post, Unit> { }
         ),
-        close = showChannel()
+        close = Show()
     ).let { (feature, uiState) ->
         backgroundScope.async(UnconfinedTestDispatcher(testScheduler)) { feature(postId) } to uiState
     }

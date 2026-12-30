@@ -3,12 +3,12 @@ package com.example.jetnews.flow.interests
 import com.example.jetnews.data.interests.TopicSelection
 import com.example.jetnews.flow.common.LoadAndShow
 import com.example.jetnews.flow.common.RetryableUiState
-import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.flow.navigation.Screen
 import com.genovich.components.Action
 import com.genovich.components.OnDemandFeatureUiState
 import com.genovich.components.OneOf
 import com.genovich.components.Progress
+import com.genovich.components.Show
 import com.genovich.components.TryAgain
 import com.genovich.components.UiState
 import com.genovich.components.combine
@@ -33,9 +33,9 @@ fun InterestsContent(
 ): Pair<Action<Unit, Nothing>, StateFlow<InterestsUiState?>> = TryAgain(
     action = LoadAndShow(
         load = loadInterests to MutableStateFlow<Progress?>(null),
-        show = ShowInterests(getSelectedTopics, showChannel(), selectTopic)
+        show = ShowInterests(getSelectedTopics, Show(), selectTopic)
     ),
-    showError = showChannel()
+    showError = Show()
 )
 
 /**
@@ -77,10 +77,10 @@ sealed class InterestsFeatureUiState {
     class Closed(val open: StateFlow<UiState<Unit, Unit>>) : InterestsFeatureUiState()
 
     /**
-     * Open: the interests and the way back to Home.
+     * Open: the interests, `null` while they load, and the way back to Home.
      */
     class Open(
-        val interests: StateFlow<InterestsUiState>,
+        val interests: StateFlow<InterestsUiState>?,
         val close: StateFlow<UiState<Unit, Unit>>
     ) : InterestsFeatureUiState()
 }

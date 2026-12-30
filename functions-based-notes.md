@@ -67,10 +67,10 @@ the Android build were verified on Vladimir's Mac with Temurin 21 (Android Studi
 
 - [x] Step 2: wrap Home, Article and Interests content in `TryAgain` and add the error screen, the article spinner and swipe to refresh (upstream `5a40e834`). Done, see below.
 - [x] Process death: restoring the open screen (deviation 10). Done in M6 (upstream `f75013e6`).
-- [ ] `showChannel()` is a local helper because the library's no-argument `Show()` is deprecated. Should `uistate` grow a non-deprecated binding?
+- [x] `showChannel()` was a local helper because the library's no-argument `Show()` was deprecated. Done in components 0.3.0: `Show()` replaces it.
 - [ ] The UI layer collects nested flows (`StateFlow<StateFlow<…>>`), which makes `JetnewsApp` and the routes verbose. Would a flattening helper in `combine` (or projections that carry values instead of flows) read better?
 - [ ] Move `LoadAndShow` into the components library (review comment on PR #1). Not now; it stays local for step 1.
-- [ ] Move `showChannel()` into `uistate` in the components library (review comment on PR #1). Not now; same question as the `Show()` item above.
+- [x] Move `showChannel()` into `uistate` in the components library (review comment on PR #1). Done, see the `Show()` item above.
 - [x] (Done in step 2.) `SharePost` returns as soon as the chooser starts, so the Article loop accepts a new tap while the share sheet is still open. Waiting until the share closes needs an `ActivityResultLauncher` registered by `MainActivity` and handed to the leaf through a port that outlives the Activity (the leaf lives in the ViewModel). Parked for step 2 (decided in review on PR #1).
 - [ ] Parked idea (review comment on PR #1): create the program and hold its reference in `Application` instead of `JetnewsViewModel`, and inject it with `AppComponentFactory`, `ActivityLifecycleCallbacks` or `getSystemService()`.
 - [ ] ktlint 0.36.0 is very old; upgrade it on both branches together?

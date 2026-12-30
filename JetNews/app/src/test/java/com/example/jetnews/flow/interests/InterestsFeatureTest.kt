@@ -7,21 +7,23 @@ import com.example.jetnews.data.interests.SelectTopic
 import com.example.jetnews.data.interests.SelectedTopicsStore
 import com.example.jetnews.data.interests.TopicSelection
 import com.example.jetnews.flow.common.LoadAndShowUiState
-import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.flow.navigation.Screen
 import com.example.jetnews.flow.navigation.ThenRemember
 import com.example.jetnews.testing.FakeInterestsRepository
 import com.genovich.components.Action
 import com.genovich.components.OnDemandFeature
 import com.genovich.components.OneOf
+import com.genovich.components.Show
 import com.genovich.components.TryAgainUiState
 import com.genovich.components.UiState
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,18 +36,19 @@ class InterestsFeatureTest {
 
     private val remembered = mutableListOf<String>()
 
-    private fun content() = InterestsContent(loadInterests(), GetSelectedTopics(store), SelectTopic(store))
-
-    private fun TestScope.startInterestsFeature(restored: Screen = Screen.Home) = InterestsFeature(
+    private fun TestScope.startInterestsFeature(
+        restored: Screen = Screen.Home,
+        loadInterests: Action<Unit, OneOf<Interests, Throwable>> = loadInterests()
+    ) = InterestsFeature(
         restored = OnDemandFeature(
             open = Action<Unit, Unit> { remembered += "interests" } to MutableStateFlow<UiState<Unit, Unit>?>(null),
-            close = ThenRemember(showChannel<Unit, Unit>(), Action { remembered += "home" }),
-            featureBuilder = { _: Unit -> content() }
+            close = ThenRemember(Show<Unit, Unit>(), Action { remembered += "home" }),
+            featureBuilder = { _: Unit -> InterestsContent(loadInterests, GetSelectedTopics(store), SelectTopic(store)) }
         ),
         drawer = OnDemandFeature(
-            open = ThenRemember(showChannel<Unit, Unit>(), Action { remembered += "interests" }),
-            close = ThenRemember(showChannel<Unit, Unit>(), Action { remembered += "home" }),
-            featureBuilder = { _: Unit -> content() }
+            open = ThenRemember(Show<Unit, Unit>(), Action { remembered += "interests" }),
+            close = ThenRemember(Show<Unit, Unit>(), Action { remembered += "home" }),
+            featureBuilder = { _: Unit -> InterestsContent(loadInterests, GetSelectedTopics(store), SelectTopic(store)) }
         )
     ).let { (feature, uiState) ->
         backgroundScope.async(UnconfinedTestDispatcher(testScheduler)) { feature(restored) } to uiState
@@ -104,7 +107,7 @@ class InterestsFeatureTest {
         (uiState.value as InterestsFeatureUiState.Closed).open.value.action(Unit)
 
         val open = uiState.value as InterestsFeatureUiState.Open
-        val content = (open.interests.value as TryAgainUiState.Action).flow.value
+        val content = (open.interests!!.value as TryAgainUiState.Action).flow.value
             as LoadAndShowUiState.Content
         content.content.value.action(TopicSelection("Topics-Android-Kotlin", selected = true))
 
@@ -123,7 +126,7 @@ class InterestsFeatureTest {
         (uiState.value as InterestsFeatureUiState.Closed).open.value.action(Unit)
 
         val open = uiState.value as InterestsFeatureUiState.Open
-        val content = (open.interests.value as TryAgainUiState.Action).flow.value
+        val content = (open.interests!!.value as TryAgainUiState.Action).flow.value
             as LoadAndShowUiState.Content
         assertEquals(setOf("People- -Person"), content.content.value.input.selectedTopics)
     }
@@ -133,7 +136,7 @@ class InterestsFeatureTest {
         val (_, uiState) = startInterestsFeature(restored = Screen.Interests)
 
         val open = uiState.value as InterestsFeatureUiState.Open
-        assertTrue((open.interests.value as TryAgainUiState.Action).flow.value is LoadAndShowUiState.Content)
+        assertTrue((open.interests!!.value as TryAgainUiState.Action).flow.value is LoadAndShowUiState.Content)
 
         open.close.value.action(Unit)
         assertTrue(uiState.value is InterestsFeatureUiState.Closed)
@@ -146,5 +149,19 @@ class InterestsFeatureTest {
 
         assertTrue(uiState.value is InterestsFeatureUiState.Closed)
         assertEquals(emptyList<String>(), remembered)
+    }
+
+    @Test
+    fun interestsCanBeClosedWhileTheyLoad() = runTest {
+        val (_, uiState) = startInterestsFeature(
+            loadInterests = Action { awaitCancellation() }
+        )
+        (uiState.value as InterestsFeatureUiState.Closed).open.value.action(Unit)
+
+        val open = uiState.value as InterestsFeatureUiState.Open
+        assertNull(open.interests)
+
+        open.close.value.action(Unit)
+        assertTrue(uiState.value is InterestsFeatureUiState.Closed)
     }
 }
