@@ -63,10 +63,10 @@ sealed class JetNewsUiState {
     ) : JetNewsUiState()
 
     /**
-     * Interests, with the way back to Home (the drawer's Home item or Back).
+     * Interests, `null` while they load, with the way back to Home (the drawer's Home item or Back).
      */
     class Interests(
-        val interests: StateFlow<InterestsUiState>,
+        val interests: StateFlow<InterestsUiState>?,
         val close: StateFlow<UiState<Unit, Unit>>
     ) : JetNewsUiState()
 }

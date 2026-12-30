@@ -18,7 +18,6 @@ import com.example.jetnews.flow.article.ArticleFeatureUiState
 import com.example.jetnews.flow.article.ArticleUiState
 import com.example.jetnews.flow.common.LoadAndShow
 import com.example.jetnews.flow.common.Refresh
-import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.flow.home.ShowHome
 import com.example.jetnews.flow.interests.Interests
 import com.example.jetnews.flow.interests.InterestsContent
@@ -36,6 +35,7 @@ import com.genovich.components.OnDemandFeature
 import com.genovich.components.OneOf
 import com.genovich.components.Progress
 import com.genovich.components.Publish
+import com.genovich.components.Show
 import com.genovich.components.ShowProgress
 import com.genovich.components.TryAgain
 import com.genovich.components.UiState
@@ -72,7 +72,7 @@ fun JetNewsAssembly(
             remember = rememberArticle,
             screen = ArticleFeature(
                 content = ArticleContent(loadPost, isFavorite, toggleFavorite, sharePost),
-                close = showChannel()
+                close = Show()
             ),
             rememberHome = rememberHome
         )
@@ -84,31 +84,31 @@ fun JetNewsAssembly(
                 load = ShowProgress(loadPosts, Publish<Progress>()),
                 show = ShowHome(
                     getFavorites = getFavorites,
-                    showHome = showChannel(),
+                    showHome = Show(),
                     toggleFavorite = toggleFavorite,
-                    openArticle = showChannel(),
+                    openArticle = Show(),
                     article = article(),
                     refresh = Refresh(
-                        waitForRefresh = showChannel(),
+                        waitForRefresh = Show(),
                         reload = ShowProgress(loadPosts, Publish<Progress>()),
-                        showError = showChannel()
+                        showError = Show()
                     )
                 )
             ),
-            showError = showChannel()
+            showError = Show()
         )
     ),
     interests: Pair<Action<Screen, Nothing>, StateFlow<InterestsFeatureUiState?>> = InterestsFeature(
         // Restored on Interests: open at once (nothing to wait for), save Home on close
         restored = OnDemandFeature(
             open = rememberInterests to MutableStateFlow<UiState<Unit, Unit>?>(null),
-            close = ThenRemember(showChannel<Unit, Unit>(), rememberHome),
+            close = ThenRemember(Show<Unit, Unit>(), rememberHome),
             featureBuilder = { _: Unit -> InterestsContent(loadInterests, getSelectedTopics, selectTopic) }
         ),
         // From the drawer: save Interests once it's opened, Home once it's closed
         drawer = OnDemandFeature(
-            open = ThenRemember(showChannel<Unit, Unit>(), rememberInterests),
-            close = ThenRemember(showChannel<Unit, Unit>(), rememberHome),
+            open = ThenRemember(Show<Unit, Unit>(), rememberInterests),
+            close = ThenRemember(Show<Unit, Unit>(), rememberHome),
             featureBuilder = { _: Unit -> InterestsContent(loadInterests, getSelectedTopics, selectTopic) }
         )
     )

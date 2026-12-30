@@ -1,12 +1,13 @@
 package com.example.jetnews.flow.common
 
-import com.example.jetnews.testing.RecordingAction
 import com.genovich.components.OneOf
 import com.genovich.components.Progress
 import com.genovich.components.Publish
+import com.genovich.components.Show
 import com.genovich.components.ShowProgress
 import com.genovich.components.TryAgain
 import com.genovich.components.TryAgainUiState
+import com.genovich.components.test.RecordingAction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -47,7 +48,7 @@ class LoadAndShowTest {
     @Test
     fun projectsLoadingThenContent() = runTest {
         val loaded = CompletableDeferred<OneOf<String, Throwable>>()
-        val (show, showFlow) = showChannel<String, Unit>()
+        val (show, showFlow) = Show<String, Unit>()
         val (loadAndShow, uiState) = LoadAndShow(
             load = ShowProgress(
                 RecordingAction<Unit, OneOf<String, Throwable>> { loaded.await() },
@@ -77,9 +78,9 @@ class LoadAndShowTest {
         val (retryable, uiState) = TryAgain(
             action = LoadAndShow(
                 load = load to MutableStateFlow<Progress?>(null),
-                show = showChannel<String, Unit>()
+                show = Show<String, Unit>()
             ),
-            showError = showChannel()
+            showError = Show()
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { retryable(Unit) }
 

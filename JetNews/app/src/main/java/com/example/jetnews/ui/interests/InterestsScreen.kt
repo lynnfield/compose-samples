@@ -76,17 +76,17 @@ private enum class Sections(val title: String) {
 }
 
 /**
- * Renders Interests from the program's UI state. The drawer's Home item and system back close it.
+ * Renders Interests from the program's UI state, empty while [interests] is `null` (loading).
+ * The drawer's Home item and system back close it.
  */
 @Composable
 fun InterestsRoute(
-    interests: StateFlow<InterestsUiState>,
+    interests: StateFlow<InterestsUiState>?,
     close: StateFlow<UiState<Unit, Unit>>
 ) {
     val closeState by close.collectAsState()
     BackHandler { closeState.action(Unit) }
-    val interestsState by interests.collectAsState()
-    val retryable = interestsState
+    val retryable = interests?.collectAsState()?.value
     val error = if (retryable is TryAgainUiState.Error) {
         retryable.flow.collectAsState().value
     } else {

@@ -7,7 +7,6 @@ import com.example.jetnews.flow.article.ArticleFeature
 import com.example.jetnews.flow.common.Refresh
 import com.example.jetnews.flow.common.RefreshErrorAnswer
 import com.example.jetnews.flow.common.RefreshUiState
-import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.model.Post
 import com.example.jetnews.testing.testPost
 import com.example.jetnews.testing.testPosts
@@ -15,6 +14,7 @@ import com.genovich.components.Action
 import com.genovich.components.OneOf
 import com.genovich.components.Progress
 import com.genovich.components.Publish
+import com.genovich.components.Show
 import com.genovich.components.ShowProgress
 import com.genovich.components.UiState
 import com.genovich.components.whileActive
@@ -40,23 +40,23 @@ class ShowHomeTest {
      */
     private fun TestScope.startShowHome() = ShowHome(
         getFavorites = GetFavorites(favoritesStore),
-        showHome = showChannel(),
+        showHome = Show(),
         toggleFavorite = ToggleFavorite(favoritesStore),
-        openArticle = showChannel(),
+        openArticle = Show(),
         article = ArticleFeature(
-            content = showChannel<String, String>().let { (bookmark, flow) ->
+            content = Show<String, String>().let { (bookmark, flow) ->
                 val toggle = ToggleFavorite(favoritesStore)
                 Action<String, Nothing> { postId -> whileActive { toggle(bookmark(postId)) } } to flow
             },
-            close = showChannel()
+            close = Show()
         ),
         refresh = Refresh(
-            waitForRefresh = showChannel(),
+            waitForRefresh = Show(),
             reload = ShowProgress(
                 Action<Unit, OneOf<List<Post>, Throwable>> { reloaded.await() },
                 Publish<Progress>()
             ),
-            showError = showChannel()
+            showError = Show()
         )
     ).also { (showHome, _) ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { showHome(testPosts) }

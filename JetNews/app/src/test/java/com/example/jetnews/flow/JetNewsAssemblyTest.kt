@@ -9,11 +9,11 @@ import com.example.jetnews.flow.home.ShowHomeUiState
 import com.example.jetnews.model.Post
 import com.example.jetnews.testing.FakeInterestsRepository
 import com.example.jetnews.testing.PendingPostsRepository
-import com.example.jetnews.testing.RecordingAction
 import com.example.jetnews.testing.content
 import com.example.jetnews.testing.error
 import com.example.jetnews.testing.loaded
 import com.example.jetnews.testing.testPosts
+import com.genovich.components.test.RecordingAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -120,7 +120,7 @@ class JetNewsAssemblyTest {
         uiState.home.openInterests.value.action(Unit)
 
         val interests = uiState.value as JetNewsUiState.Interests
-        assertTrue(interests.interests.value.loaded is LoadAndShowUiState.Content)
+        assertTrue(interests.interests!!.value.loaded is LoadAndShowUiState.Content)
 
         interests.close.value.action(Unit)
         assertTrue(uiState.home.home.value.loaded is LoadAndShowUiState.Loading)
@@ -136,13 +136,13 @@ class JetNewsAssemblyTest {
 
         uiState.home.openInterests.value.action(Unit)
         val first = uiState.value as JetNewsUiState.Interests
-        first.interests.value.content
+        first.interests!!.value.content
             .action(TopicSelection("Topics-Android-Kotlin", selected = true))
         first.close.value.action(Unit)
 
         uiState.home.openInterests.value.action(Unit)
         val second = uiState.value as JetNewsUiState.Interests
-        val state = second.interests.value.content.input
+        val state = second.interests!!.value.content.input
         assertEquals(setOf("Topics-Android-Kotlin"), state.selectedTopics)
     }
 
@@ -196,7 +196,7 @@ class JetNewsAssemblyTest {
 
         val uiState = startApp()
         val interests = uiState.value as JetNewsUiState.Interests
-        assertTrue(interests.interests.value.loaded is LoadAndShowUiState.Content)
+        assertTrue(interests.interests!!.value.loaded is LoadAndShowUiState.Content)
 
         // Home loaded underneath, as when Interests are opened from the drawer
         interests.close.value.action(Unit)

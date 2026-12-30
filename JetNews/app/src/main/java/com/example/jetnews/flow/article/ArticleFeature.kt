@@ -2,12 +2,12 @@ package com.example.jetnews.flow.article
 
 import com.example.jetnews.flow.common.LoadAndShow
 import com.example.jetnews.flow.common.RetryableUiState
-import com.example.jetnews.flow.common.showChannel
 import com.example.jetnews.model.Post
 import com.genovich.components.Action
 import com.genovich.components.OneOf
 import com.genovich.components.Progress
 import com.genovich.components.Publish
+import com.genovich.components.Show
 import com.genovich.components.ShowProgress
 import com.genovich.components.TryAgain
 import com.genovich.components.UiState
@@ -41,13 +41,13 @@ fun ArticleContent(
         load = ShowProgress(loadPost, Publish<Progress>()),
         show = ShowArticle(
             isFavorite = isFavorite,
-            showArticle = showChannel(),
+            showArticle = Show(),
             toggleFavorite = toggleFavorite,
-            share = showChannel(),
+            share = Show(),
             sharePost = sharePost
         )
     ),
-    showError = showChannel()
+    showError = Show()
 )
 
 /**

@@ -1,7 +1,8 @@
 package com.example.jetnews.flow.common
 
-import com.example.jetnews.testing.RecordingAction
 import com.genovich.components.OneOf
+import com.genovich.components.Show
+import com.genovich.components.test.RecordingAction
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -18,9 +19,9 @@ class RefreshTest {
     fun waitsForThePullThenReturnsTheReloadedData() = runTest {
         val reload = RecordingAction<Unit, OneOf<String, Throwable>> { OneOf.First("new") }
         val (refresh, uiState) = Refresh(
-            waitForRefresh = showChannel(),
+            waitForRefresh = Show(),
             reload = reload to MutableStateFlow(null),
-            showError = showChannel<Throwable, RefreshErrorAnswer>()
+            showError = Show<Throwable, RefreshErrorAnswer>()
         )
         val result = backgroundScope.async(UnconfinedTestDispatcher(testScheduler)) { refresh("old") }
 
